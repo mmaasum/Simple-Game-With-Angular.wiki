@@ -1,221 +1,388 @@
-`
-import { Component,Renderer2, ViewChild, OnInit, ElementRef } from '@angular/core';
-import { SpinnService } from '../../core/services/spin.service';
-import { Configurations } from '../../shared/models/configurations.model';
-import { Spin } from '../../shared/models/spin.module';
-import { ResultStatList } from '../../shared/models/resultstatList.model';
-import { HttpClient } from '@angular/common/http';
-import { NgxSpinnerService } from "ngx-spinner";
-@Component({
-  selector: 'app-roulette',
-  templateUrl: './roulette.component.html',
-  styleUrls: ['./roulette.component.css']
-})
-export class RouletteComponent implements OnInit {
-  configurations = new Configurations();
-  colors: Array<any>;
-  blinkButtonId: string;
-  spin = new Spin();
-  timeLeft: number;
-  interval;
-  limitNumber:number;
-  activities=[];
-  element: HTMLElement;
-  baseURL:string;
-  uuid: string;
-  startTime:number=1;
-  initialFlagId: number;
-  idToBlink: number;
-  positionToId: Array<any>;
-  resultStatList:Array<ResultStatList>
-  totalLimit=0;
-  @ViewChild("divMessages", {read: ElementRef}) private divMessages: ElementRef;
-  constructor(public spinnService: SpinnService,
-    private renderer: Renderer2,
-    private http: HttpClient,
-    private spinner: NgxSpinnerService
-  ) {
-  this.limitNumber = 200,
-    this.baseURL = spinnService.baseURL
-  }
-  /**
-   * Applications Initial load.
-   */
-  ngOnInit() {
-    this.getNextSpin();
-    this.getConfiguration();
-    this.getLastNfinishedSpins(1);
-  }
-  errorMessage: string;
-  /**
-   * Searching the next spin to display to the user.
-   */
-  getNextSpin() {
-    this.initialFlagId = 1;
-    this.spinnService.getNextSpin()
-      .subscribe(
-        response => {
-          this.spin = response;
-          this.idToBlink = this.spin.id;
-          this.uuid = this.spin.uuid;
-          this.getSpinbyUUID(this.uuid);
-          this.timeLeft = this.spin.startDelta;
-          this.interval = setInterval(() => {
-            if (this.initialFlagId == 1) {
-              this.activities.push(
-                { date: new Date(this.spin.startTime).toISOString(), title: 'sleeping for fakeStartDelta ' + this.timeLeft + ' sec' }
-              );
-              this.getLoadingHistory();
-              this.initialFlagId = 2;
-            }
-            if (this.timeLeft > 0) {
-              this.timeLeft--;
-            } else {
-              this.spinner.show();
-              setTimeout(() => {
-                /** spinner ends after 5 seconds */
-                this.spinner.hide();
-              }, 5000);
-              this.spinnService.getListofUpcomingSpins()
-                .subscribe(
-                  response => {
-                    this.spin = response[0];
-                    this.getSpinById(this.idToBlink);
-                    this.idToBlink = this.spin.id;
-                    this.timeLeft = this.spin.startDelta;
-                    this.activities.push(
-                      { date: new Date(this.spin.startTime).toISOString(), title: 'Spinning the wheel' },
-                      { date: new Date(this.spin.startTime).toISOString(), title: 'GET .../game/' + this.spin.id },
-                      { date: new Date(this.spin.startTime).toISOString(), title: 'Still no result continue spinning' },
-                      { date: new Date(this.spin.startTime).toISOString(), title: 'Spinning the wheel' },
-                      { date: new Date(this.spin.startTime).toISOString(), title: 'Wheel is already spinning ;\\' },
-                      { date: new Date(this.spin.startTime).toISOString(), title: 'GET .../game/' + this.spin.id }
-                    );
-                    this.getLoadingHistory();
-                  }
-                )
-            }
-          }, 1000)
-        },error => {this.errorMessage = error}
-      )
-  }
-  /**
-   * After completing the game result will disclosed 
-   * using blinking button. 
-   * Used this function to blink the button.
-   * @param id 
-   */
-  getSpinById(id: number) {
-    this.spinnService.getSpinbyId(id)
-      .subscribe(
-        response => {
-          this.spin = response;
-          this.activities.push(
-            { date: new Date(this.spin.startTime).toISOString(), title: 'Result is ' + this.spin.result },
-            { date: new Date(this.spin.startTime).toISOString(), title: 'Stopping the wheel' },
-            { date: new Date(this.spin.startTime).toISOString(), title: 'Checking for new game' },
-            { date: new Date(this.spin.startTime).toISOString(), title: 'GET .../stats?limit=' + this.limitNumber },
-            { date: new Date(this.spin.startTime).toISOString(), title: 'GET .../nextGame' }
-          );
-          this.getLoadingHistory();
-          this.activities.push(
-            { date: new Date(this.spin.startTime).toISOString(), title: 'sleeping for fakeStartDelta ' + this.timeLeft + ' sec' }
-          );
-          this.getLoadingHistory();
-          this.blinkButtonId = 'slot-' + this.spin.result;
-          let myDiv = document.getElementById(this.blinkButtonId);
-          myDiv.classList.add('blink-btn');
-          setTimeout(() => {
-            myDiv.classList.remove('blink-btn');
-          }, 5000);
-          //create the DOM element 
-          let li = this.renderer.createElement('li');
-          var dataText = 'Game ' + id + ' ended, ' + 'result is ' + this.spin.result;
-          const text = this.renderer.createText(dataText);
-          this.renderer.appendChild(li, text);
-          this.renderer.addClass(li, 'list-group-item');
-          this.renderer.insertBefore(this.divMessages.nativeElement, li, this.divMessages.nativeElement.lastChild);
-        },error => {this.errorMessage = error}
-      )
-  }
-  /**
-   * Initial log history data will added from here.
-   * @param uuid 
-   */
-  getSpinbyUUID(uuid: string) {
-    this.spinnService.getSpinbyUUID(uuid)
-      .subscribe(
-        response => {
-          this.spin = response;
-          this.activities.push(
-            { date: new Date(this.spin.startTime).toISOString(), title: 'Loading game board' },
-            { date: new Date(this.spin.startTime).toISOString(), title: 'GET .../configuration' },
-            { date: new Date(this.spin.startTime).toISOString(), title: 'Checking for new game' },
-            { date: new Date(this.spin.startTime).toISOString(), title: 'GET .../nextGame' }
-          );
-          this.getLoadingHistory();
-          this.getLastNspinstatistics(this.limitNumber);
-        },error => {this.errorMessage = error}
-      )
-  }
-  /**
-   * Game board display using the configuration.
-   */
-  getConfiguration() {
-    this.spinnService.getWheelConfiguration()
-      .subscribe(
-        response => {
-          this.configurations = response;
-        },error => {this.errorMessage = error}
-      )
-  }
-  /**
-   * To display the statistics of the spin used this function. 
-   * It is appeared top of the UI. 
-   * User can put more or less the number of previous spins.
-   * @param limitNumber 
-   */
-  getLastNspinstatistics(limitNumber) {
-    this.spinnService.getLastNspinstatistics(limitNumber)
-      .subscribe(
-        response => {
-          this.resultStatList = response;
-          this.activities.push(
-            { date: new Date(this.spin.startTime).toISOString(), title: 'GET .../stats?limit=200' }
-          );
-          this.getLoadingHistory();
-          this.resultStatList.forEach(obj => {
-            this.totalLimit += obj.count
-          });
-        },error => {this.errorMessage = error}
-      )
-  }
-  /**
-   * Previous spine histories will appear. 
-   * User can provide desire limits number.
-   * @param limit 
-   */
-  getLastNfinishedSpins(limit: number) {
-    this.spinnService.getLastNfinishedSpins(limit)
-      .subscribe(
-        response => {
-          this.spin = response;
-        },error => {this.errorMessage = error}
-      )
-  }
-  /**
-   * Picked Log history from variable and resizing it. 
-   * Resized data putting to the heml paragraph.
-   */
-  getLoadingHistory() {
-    this.activities.sort((a, b) => { return <any>new Date(a.date) - <any>new Date(b.date); });
-    let dataText = '';
-    this.activities.forEach(function (value) {
-      dataText = dataText + value.date + ' ' + value.title + '\n';
-    });
+`<style>
+	@media screen and (min-width: 1500px) {
+		.customFix {
+			max-width: 880px;
+		}
+	}
 
-    this.element = document.getElementById('historyId') as HTMLElement;
-    this.element.innerText = dataText;
-  }
-}
-`
+
+	.rela {
+		z-index: 1;
+		position: relative;
+	}
+
+	.abso {
+		background-color: #00CC99;
+		z-index: 2;
+		position: absolute;
+		top: 4px;
+		right: 19px;
+		cursor: pointer;
+		color: white;
+		height: 24px;
+		width: auto;
+		line-height: 100%;
+		vertical-align: middle;
+
+	}
+
+
+	input {
+		background-color: lightgray;
+	}
+
+	.filter-input {
+		border: 1px solid green;
+		border-radius: 0px;
+	}
+
+	input:focus {
+		border-color: #68DE68;
+		background-color: #E8F3DA;
+	}
+
+	.custombutton {
+		border-radius: 0px;
+		width: 100%;
+		background-color: #00CC99;
+		color: #fff;
+		text-transform: uppercase;
+		font-weight: 500;
+	}
+
+	.buttonhover:hover {
+		background-color: #00a896;
+	}
+
+	.btn-print-spacing {
+		margin-right: 5px;
+		width: 73px;
+	}
+
+	.green {
+		color: white;
+		background-color: green;
+	}
+
+	.red {
+		color: white;
+		background-color: #990000;
+	}
+
+	.btn-filter-custom {
+		width: 55px;
+		background-color: #E8F3DA;
+		color: #1e7e34;
+	}
+
+
+	/* CUSTOMIZING INPUT BOX BEGIN */
+	.custom-input {
+		color: #000000;
+		border-color: none;
+		background-color: #f2f2f2;
+		transition: border-color .15s ease-in-out, box-shadow .15s ease-in-out;
+	}
+
+	.custom-input[type=text]:focus {
+		outline: 0;
+		border: 0.1rem solid #00a896;
+		box-shadow: none;
+		background-color: #02c39a;
+	}
+
+	.custom-input.ng-touched.ng-invalid {
+		border: 0.1rem solid #f76c5e;
+		background-color: #ff8080;
+	}
+
+	/* CUSTOMIZING INPUT BOX END */
+
+	@media print {
+		.doNotPrint {
+			display: none !important;
+		}
+	}
+</style>
+
+
+<div class="container-fluid ">
+	<div class="container-fluid pt-3">
+		<div class="row">
+			<div class="col-md-3">
+				<button type="button" 
+						class="btn btn-success btn-sm buttonhover ml-2"
+						style="background-color: #00CC99;margin-right: 7px; color:white;vertical-align: top; margin-bottom : .5rem;"
+						(click)="onAddNew()">
+					<i class="fa fa-plus"></i> {{ 'termini.usrmsg_info.L07151_newKeyword' | translate:[translate] | async}}
+				</button>
+			</div>
+			<div class="col-md-6 text-center record-summery">
+				{{totalGridRecords}} {{ 'common.usrmsg_info.L7024_dataOf' | translate:[translate] | async}} {{ totalDbRecords }}
+			</div>
+			<div class="col-md-3 pull-right">
+				<div class="pull-right">
+					<label class="radio-inline">
+						<input type="radio" name="actionRadio" value="xls" (click)="onExcelClick()">
+						<span>
+							XLS
+						</span>
+					</label>
+					<label class="radio-inline">
+						<input type="radio" name="actionRadio" value="pdf" (click)="onPdfClick()">
+						<span>
+							PDF
+						</span>
+					</label>
+					<label class="radio-inline">
+						<input type="radio" name="actionRadio" value="print" (click)="onPrintClick()">
+						<span>
+							PRINT
+						</span>
+					</label>
+				</div>
+			</div>
+		</div>
+		<div class="row">
+			<div class="col-md-12">
+				<hr style="margin-top: 2px; margin-bottom: 2px;">
+			</div>
+		</div>
+		<div class="row">
+			<div class="col-lg-8 col-md-8">
+				<div class="row customFix">
+					<div class="col-md-2 pr-1">
+						<label class="filter-label">
+							{{ 'termini.usrmsg_info.L07152_state' | translate:[translate] | async}}
+						</label>
+						<select name="filter_stato" 
+								id="filter_stato"
+								class="form-control form-control-sm custom-input"
+								(change)="onFilterStateChange()"
+								[(ngModel)]="allFilters[0].option1">
+							<option value="">
+								--{{ 'common.usrmsg_info.L7023_all' | translate:[translate] | async}}--
+							</option>
+							<option *ngFor="let item of allTerminiStates" [value]="item.key">
+								{{item.value}}
+							</option>
+						</select>
+					</div>  
+					<div class="col-md-2 pr-1">
+						<label class="filter-label">
+							{{ 'termini.usrmsg_info.L07153_language' | translate:[translate] | async}}
+						</label>
+						<select name="filter_termini_lang" 
+								id="filter_termini_lang"
+								class="form-control form-control-sm custom-input"
+								(change)="onTerminiLanguageChange()"
+								[(ngModel)]="allFilters[1].option1">
+							<option value="">
+								--{{ 'common.usrmsg_info.L7023_all' | translate:[translate] | async}}--
+							</option>
+							<option *ngFor="let item of allTerminiLanguage" [value]="item.key">
+								{{item.value}}
+							</option>
+						</select>
+					</div>
+					<div class="col-md-2 pr-1">
+						<label class="filter-label">
+							{{ 'termini.usrmsg_info.L07154_category' | translate:[translate] | async}}
+						</label>
+						<select name="filter_termini_type" 
+								id="filter_termini_type"
+								class="form-control form-control-sm custom-input"
+								(change)="onTerminiTypeChange()"
+								[(ngModel)]="allFilters[2].option1">
+							<option value="">
+								--{{ 'common.usrmsg_info.L7023_all' | translate:[translate] | async}}--
+							</option>
+							<option *ngFor="let item of allTerminiTypes" [value]="item.key">
+								{{item.value}}
+							</option>
+						</select>
+					</div>
+					<div class="col-md-3 px-1" style="max-width: 150px;">
+						<label class="filter-label">
+							{{ 'termini.usrmsg_info.L07159_searchInAll' | translate:[translate] | async}}
+						</label>
+						<input type="text" 
+								id="filter_descr" 
+								name="filter_descr"
+								class="form-control form-control-sm custom-input"
+								placeholder="{{ 'termini.usrmsg_info.L07159_searchInAll' | translate:[translate] | async}}"
+								[(ngModel)]="allFilters[3].option1"
+								(keyup.enter)="onApplyFilter()">
+					</div>
+					<div class="col-md-1 px-1" style="max-width: 150px;margin-top: 23px; margin-bottom: -10px;">
+						<button type="button" 
+								class="btn btn-success btn-sm buttonhover ml-2 custom-input"
+								style="background-color: #00CC99;margin-right: 7px; color:white;vertical-align: top; margin-bottom : .5rem;"
+								(click)="onApplyFilter()">							
+						{{ 'common.usrmsg_info.L7029_search' | translate:[translate] | async}}
+						</button>
+					</div>
+					<div class=" col-lg-1 col-md-1 px-1">
+						<label class="filter-label">
+							{{ 'common.usrmsg_info.L7007_maxRows' | translate:[translate] | async}}
+						</label>
+						<select name="filter_max_rows" 
+								id="filter_max_rows"
+								class="form-control form-control-sm custom-input" 
+								(change)="onPageSizeChanged()"
+								[(ngModel)]="pageSize">
+							<option *ngFor="let item of pageSizeOptions" [value]="item">
+								{{item}}
+							</option>
+						</select>
+					</div>
+				</div>
+
+				<div class="row">
+					<div class="col-md-12" style="padding-right: unset;">
+						<hr style="margin-top: 7px; margin-bottom: 7px;">
+					</div>
+				</div>
+
+				<div class="row mt-2">
+					<div class="col-md-8">
+						<span>
+							{{ 'termini.usrmsg_info.L07155_keywordsToReview' | translate:[translate] | async}}
+							: <span id="no-of-keyword">{{lastReviewInfo.noOfKeyword}}</span> &emsp;
+							{{ 'termini.usrmsg_info.L07156_lastChecked' | translate:[translate] | async}}
+							: <span id="last-reviewed">
+								{{lastReviewInfo.lastAnalysisTime | date:'dd/MM/yyyy HH:mm'}}
+
+							</span> 
+						</span>
+					</div>
+					<div class="col-md-4" style="margin-left: -60px">
+						<button type="button" 
+								class="btn btn-success btn-sm buttonhover ml-2"
+								style="background-color: #00CC99;margin-right: 7px; color:white;vertical-align: top; margin-bottom : .5rem;"
+								(click)="onStartAnalysis()">
+							{{ 'termini.usrmsg_info.L07157_startAnalysis' | translate:[translate] | async}}
+					</button>
+					<button type="button" 
+								class="btn btn-success btn-sm buttonhover ml-2"
+								style="background-color: #00CC99;margin-right: 7px; color:white;vertical-align: top; margin-bottom : .5rem;"
+								(click)="onAllStatsClick()">
+							{{ 'termini.usrmsg_info.L07158_allStats' | translate:[translate] | async}}
+					</button>
+					</div>
+				</div>
+			</div>
+			<div class="col-md-4" style="padding-top: 22px;padding-left: unset;">
+				<app-filter-management 
+						[gridName]="'gestione_termini'" 
+						[isFilterSaveable]="isFilterSaveable"
+						[appliedFilterIdInGrid]="appliedFilterIdInGrid"
+						[showBindedButtons]=true
+						[filterSortingModel]="filterSortingModel"
+						
+						(filterChangeEvent)="filterChange($event)" 
+						(testFilterApplyEvent)="onTestFilterApply($event)"
+						(allFiltersClearEvent)="filterClear($event)">
+				</app-filter-management>
+			</div>
+		</div>
+
+
+
+		<div class="row my-2" style="height: 67vh;">
+			<div id="idGrid" class="grid-wrapper col-md-12 rela">
+				<button type="button" class="btn btn-sm buttonhover btncustom abso" 
+						aria-haspopup="true"
+						(click)="openGridSettings()" 
+						aria-expanded="false">
+					<i class="fa fa-cog" aria-hidden="true"></i>
+				</button>
+				<ag-grid-angular 
+					style="width: 100%; height: 100%;" 
+					class="ag-theme-balham my-grid"
+					[rowData]="rowData | async" 
+					[defaultColDef]="defaultColDef" 
+					[gridOptions]="gridOptions"
+					[rowSelection]="rowSelection" 
+					[frameworkComponents]="frameworkComponents"
+					[loadingOverlayComponent]="loadingOverlayComponent"
+					[loadingOverlayComponentParams]="loadingOverlayComponentParams"
+					[paginationPageSize]="paginationPageSize" 
+					(gridReady)="onGridReady($event)"
+					(rowDoubleClicked)='onRowClicked($event)'>
+				</ag-grid-angular>
+			</div>
+		</div>
+		<!-- (gridOptionsDoubleClicked)='onRowClicked($event)' -->
+		<div id="prin" style="border: 1px solid; margin: 13px 20px; display:none;">
+			<div class="row" style="height: 111px;">
+				<div class="col-md-3">
+					<img src="../../../../assets/img/Logos/small.png" style="padding:20px,0px,0px,20px; width: 100%;">
+				</div>
+				<div class="col-md-9" style="text-align: right;">
+					<h1>Termini</h1>
+					<span class="footerversiontext">
+						<b>Talent<span>©</span> - Version 1.0.0 </b>
+						<br> The Industry 4.0 Smart ATS
+					</span>
+				</div>
+			</div>
+			<div class="row" style="border: 1px solid; background-color: cadetblue;">
+				<div class="col-md-3"> <b>Sl No </b> </div>
+				<div class="col-md-3"> <b>Termine</b> </div>
+				<div class="col-md-3"> <b>Tipo Termine</b> </div>
+				<div class="col-md-3"> <b>Sinonimo1</b> </div>
+			</div>
+
+			<hr style="background-color: black;margin: 0-0px;">
+			<div class="row" *ngFor="let data of printData; let i = index;let odd=odd;"
+				[style.background-color]="odd?'':last?'purple':odd?'blue':'lightblue'">
+				<div class="col-md-3"> {{i +1}} </div>
+				<div class="col-md-3"> {{data.termine}} </div>
+				<div class="col-md-3"> {{data.terTipoTermine}} </div>
+				<div class="col-md-3"> {{data.terSinonimo1}} </div>
+			</div>
+
+			<div class="row" style="padding-top: 50px;">
+				<div class="col-md-3">
+					<p> {{today | date}}</p>
+				</div>
+				<div align="right" class="col-md-9">
+					<p class="footerparagraph">
+						<span> Powered By </span>
+						<a href="https://www.itpartneritalia.com" target="_blank">
+							<img src="../../../../assets/img/clients/logo-itpita.png" style="height: 33px;"></a></p>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<app-grid-management 
+	[show]="showCloseGridSettingsDialog" 
+	[grid]="columnName" 
+	[settings]="gridSettings"
+	
+	(onSettingsEmit)="onGridSettingsApplied($event)"
+	(onClose)="onGridSettingsClosed($event)">
+</app-grid-management>
+<app-termini-add-edit
+		[isNewRowAdding]="isNewRowAdding"
+		[showModal]="isAddEditModalVisible"
+		[selectedTermini]="selectedTermini"
+		
+		(modalCloseEvent)="onTerminiAddEditModalClose($event)">
+
+</app-termini-add-edit>
+<app-termini-all-stats
+		[showModal]="isAllStatsModalVisible"
+		
+		(modalCloseEvent)="onAllStatsModalClose($event)">
+
+</app-termini-all-stats>
+<!-- EXCEL Confirmation dialog begin -->
+<app-confirmation-dialog 
+	[showDialog]="showExcelConfirmationDialog" 
+	[confirmationMessage]="confirmationMessage"
+	(confirmationSelectEvent)="onExcelDialogConfirm($event)">
+</app-confirmation-dialog>`
