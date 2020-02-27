@@ -6,7 +6,6 @@ import { Spin } from '../../shared/models/spin.module';
 import { ResultStatList } from '../../shared/models/resultstatList.model';
 import { HttpClient } from '@angular/common/http';
 import { NgxSpinnerService } from "ngx-spinner";
-
 @Component({
   selector: 'app-roulette',
   templateUrl: './roulette.component.html',
@@ -31,7 +30,6 @@ export class RouletteComponent implements OnInit {
   resultStatList:Array<ResultStatList>
   totalLimit=0;
   @ViewChild("divMessages", {read: ElementRef}) private divMessages: ElementRef;
-
   constructor(public spinnService: SpinnService,
     private renderer: Renderer2,
     private http: HttpClient,
@@ -40,7 +38,6 @@ export class RouletteComponent implements OnInit {
   this.limitNumber = 200,
     this.baseURL = spinnService.baseURL
   }
-
   /**
    * Applications Initial load.
    */
@@ -49,7 +46,6 @@ export class RouletteComponent implements OnInit {
     this.getConfiguration();
     this.getLastNfinishedSpins(1);
   }
-
   errorMessage: string;
   /**
    * Searching the next spin to display to the user.
@@ -60,12 +56,10 @@ export class RouletteComponent implements OnInit {
       .subscribe(
         response => {
           this.spin = response;
-
           this.idToBlink = this.spin.id;
           this.uuid = this.spin.uuid;
           this.getSpinbyUUID(this.uuid);
           this.timeLeft = this.spin.startDelta;
-
           this.interval = setInterval(() => {
             if (this.initialFlagId == 1) {
               this.activities.push(
@@ -74,7 +68,6 @@ export class RouletteComponent implements OnInit {
               this.getLoadingHistory();
               this.initialFlagId = 2;
             }
-
             if (this.timeLeft > 0) {
               this.timeLeft--;
             } else {
@@ -106,7 +99,6 @@ export class RouletteComponent implements OnInit {
         },error => {this.errorMessage = error}
       )
   }
-
   /**
    * After completing the game result will disclosed 
    * using blinking button. 
@@ -126,12 +118,10 @@ export class RouletteComponent implements OnInit {
             { date: new Date(this.spin.startTime).toISOString(), title: 'GET .../nextGame' }
           );
           this.getLoadingHistory();
-
           this.activities.push(
             { date: new Date(this.spin.startTime).toISOString(), title: 'sleeping for fakeStartDelta ' + this.timeLeft + ' sec' }
           );
           this.getLoadingHistory();
-
           this.blinkButtonId = 'slot-' + this.spin.result;
           let myDiv = document.getElementById(this.blinkButtonId);
           myDiv.classList.add('blink-btn');
@@ -148,7 +138,6 @@ export class RouletteComponent implements OnInit {
         },error => {this.errorMessage = error}
       )
   }
-
   /**
    * Initial log history data will added from here.
    * @param uuid 
@@ -169,7 +158,6 @@ export class RouletteComponent implements OnInit {
         },error => {this.errorMessage = error}
       )
   }
-
   /**
    * Game board display using the configuration.
    */
@@ -181,7 +169,6 @@ export class RouletteComponent implements OnInit {
         },error => {this.errorMessage = error}
       )
   }
-
   /**
    * To display the statistics of the spin used this function. 
    * It is appeared top of the UI. 
@@ -203,7 +190,6 @@ export class RouletteComponent implements OnInit {
         },error => {this.errorMessage = error}
       )
   }
-
   /**
    * Previous spine histories will appear. 
    * User can provide desire limits number.
@@ -217,7 +203,6 @@ export class RouletteComponent implements OnInit {
         },error => {this.errorMessage = error}
       )
   }
-
   /**
    * Picked Log history from variable and resizing it. 
    * Resized data putting to the heml paragraph.
@@ -232,6 +217,5 @@ export class RouletteComponent implements OnInit {
     this.element = document.getElementById('historyId') as HTMLElement;
     this.element.innerText = dataText;
   }
-
 }
 `
